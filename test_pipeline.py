@@ -10,9 +10,44 @@ from matplotlib.image import imread
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from experiment import evaluate_classifier, save_confusion_matrix, validate_tfidf
-from preprocessing import preprocess
+from preprocessing import load_documents, preprocess
 from search import DocumentSearch
 from tfidf import fit_tfidf, transform_tfidf
+
+
+class DocumentLoadTests(unittest.TestCase):
+    def _load(self, contents):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "documents.csv"
+            path.write_text(contents, encoding="utf-8")
+            return load_documents(path)
+
+    def test_valid_rows_keep_label_order(self):
+        rows = 'id,text,label\n z ,"Space, flight", science \n'
+        rows += "".join(f"{i},Game {i},sports\n" for i in range(499))
+        documents, labels = self._load(rows)
+        self.assertEqual(len(documents), 500)
+        self.assertEqual(list(documents.items())[0], ("z", "Space, flight"))
+        self.assertEqual(labels, ["science"] + ["sports"] * 499)
+
+    def test_limits_after_filtering(self):
+        rows = "id,text,label\n" + "".join(
+            f"{i},Game {i},sports\n" for i in range(499)
+        )
+        invalid = ",News,science\nx, ,science\ny,the !,science\nz,News, \n"
+        with self.assertRaisesRegex(ValueError, "500"):
+            self._load(rows + invalid)
+        with self.assertRaisesRegex(ValueError, "범주"):
+            self._load(rows + invalid + "last,Game,sports\n")
+
+    def test_invalid_structure_and_duplicate_ids(self):
+        for contents, reason in [
+            ("text,label\n", "헤더"),
+            ("id,text,label\nx,News,science,extra\n", "열 수"),
+            ("id,text,label\nx,News,science\n x ,Game,sports\n", "중복"),
+        ]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                self._load(contents)
 
 
 class PreprocessTests(unittest.TestCase):
