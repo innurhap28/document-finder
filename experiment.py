@@ -10,6 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, confusion_matrix, f1_score
 from sklearn.model_selection import train_test_split
 
+from preprocessing import load_documents, preprocess
 from tfidf import fit_tfidf, transform_tfidf
 
 
@@ -28,6 +29,26 @@ _SETTINGS = {
     "use_idf": True, "binary": False,
 }
 _TOLERANCE = 1e-6
+_RESULTS = Path("results")
+
+
+def run_experiment() -> None:
+    """리뷰 전체의 벡터화를 검증한 뒤 분류 지표와 오분류 ID를 출력한다."""
+    documents, labels = load_documents("data/processed/reviews.csv")
+    tokens = [preprocess(text) for text in documents.values()]
+    _RESULTS.mkdir(exist_ok=True)
+    with (_RESULTS / "tfidf_validation.txt").open("w", encoding="utf-8") as log:
+        if not validate_tfidf(tokens, log):
+            raise ValueError("TF-IDF 검증에 실패했습니다. 검증 로그를 확인하세요.")
+
+    result = evaluate_classifier(tokens, labels)
+    save_confusion_matrix(result, _RESULTS / "confusion_matrix.png")
+    print(f"Accuracy={result.accuracy:.6f}, Macro F1={result.macro_f1:.6f}")
+    ids = list(documents)
+    print("오분류 ID\t정답\t예측")
+    for index, prediction in zip(result.test_indices, result.predictions):
+        if labels[index] != prediction:
+            print(f"{ids[index]}\t{labels[index]}\t{prediction}")
 
 
 def validate_tfidf(documents: list[list[str]], log: TextIO) -> bool:
@@ -92,3 +113,8 @@ def save_confusion_matrix(result: ClassificationResult, path: str | Path) -> Non
     display = ConfusionMatrixDisplay(result.confusion, display_labels=result.classes)
     display.plot(ax=figure.subplots(), cmap="Blues", values_format="d", colorbar=False)
     figure.savefig(path, format="png")
+
+
+
+if __name__ == "__main__":
+    run_experiment()

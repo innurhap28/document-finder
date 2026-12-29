@@ -9,7 +9,7 @@ from matplotlib.figure import Figure
 from matplotlib.image import imread
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from experiment import evaluate_classifier, save_confusion_matrix, validate_tfidf
+from experiment import evaluate_classifier, run_experiment, save_confusion_matrix, validate_tfidf
 from main import main
 from preprocessing import load_documents, preprocess
 from search import DocumentSearch
@@ -249,3 +249,27 @@ class ClassificationTests(unittest.TestCase):
                 evaluate_classifier([["news"]] * len(labels), labels)
         with self.assertRaises(ValueError):
             evaluate_classifier([["news"]], ["a", "b"] * 5)
+
+
+class ExperimentTests(unittest.TestCase):
+    def test_outputs_and_misclassified_ids(self):
+        documents = {f"id{i}": "News!" for i in range(20)}
+        labels = ["b"] * 5 + ["a"] * 15
+        with TemporaryDirectory() as directory, patch("experiment._RESULTS", Path(directory)), \
+                patch("experiment.load_documents", return_value=(documents, labels)), \
+                patch("sys.stdout", new_callable=StringIO) as output:
+            run_experiment()
+            self.assertIn("PASS", (Path(directory) / "tfidf_validation.txt").read_text())
+            self.assertGreater(imread(Path(directory) / "confusion_matrix.png").size, 0)
+        metrics, header, error = output.getvalue().splitlines()
+        self.assertEqual(metrics, "Accuracy=0.750000, Macro F1=0.428571")
+        self.assertRegex(error, r"^id[0-4]\tb\ta$")
+
+    def test_failed_validation_stops_classification(self):
+        with TemporaryDirectory() as directory, patch("experiment._RESULTS", Path(directory)), \
+                patch("experiment.load_documents", return_value=({"1": "News"}, ["a"])), \
+                patch("experiment.validate_tfidf", return_value=False), \
+                patch("experiment.evaluate_classifier") as evaluate:
+            with self.assertRaisesRegex(ValueError, "TF-IDF"):
+                run_experiment()
+            evaluate.assert_not_called()
