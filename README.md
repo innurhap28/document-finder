@@ -1,8 +1,8 @@
 # TF-IDF Document Search and Classification
 
-영어 뉴스 문서를 대상으로 TF-IDF와 코사인 유사도를 직접 계산하여 관련 문서를 검색하고, 같은 벡터 표현을 활용한 문서 분류 성능과 BoW의 한계를 분석하는 프로젝트다.
+영어 제품 리뷰를 대상으로 TF-IDF와 코사인 유사도를 직접 계산하여 관련 문서를 검색하고, 같은 벡터 표현을 활용한 문서 분류 성능과 BoW의 한계를 분석하는 프로젝트다.
 
-현재는 초기화 계획 단계다. 구현 코드, 데이터, 검증 로그 및 실험 결과는 아직 준비되지 않았다.
+긍정(1)과 부정(0)을 분류한다.
 
 ## 1. 구현 요약
 
@@ -16,7 +16,16 @@
 
 ### 데이터 및 전처리
 
-AG News를 우선 검토 대상으로 삼는다. 출처, 사용 권한, 라이선스 및 개인정보 미포함 여부를 확인한 후 최소 2개 카테고리와 유효 문서 500개 이상을 확보한다.
+미션에서 허용한 영어 리뷰를 사용한다. 출처는 Kotzias, D. (2015), [Sentiment Labelled Sentences](https://doi.org/10.24432/C57604), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)이다. 본문의 리뷰 발췌 및 실험은 해당 데이터의 Amazon 휴대전화 리뷰를 선별·가공한 것이다.
+
+```bash
+python -m pip install -r requirements.txt
+mkdir -p data/raw
+curl -fL 'https://archive.ics.uci.edu/static/public/331/sentiment+labelled+sentences.zip' -o data/raw/uci.zip
+python prepare_data.py
+```
+
+원본 ZIP의 SHA-256을 확인한 뒤 영문과 일부 문장부호 및 공백으로 된 문장을 선별했다. 건강 관련 표현과 부적절하거나 모호한 표현이 있는 6개 행을 추가로 제외했다. 식별 가능한 이름, 연락처, 건강정보가 없는지 검토하고 전처리 후 빈 문서와 중복을 뺀 첫 500건(긍정 261, 부정 239)을 사용한다. 원본 행 번호를 문서 ID로 유지한다. 생성 파일은 `data/processed/reviews.csv`이며 원본과 함께 Git에서 제외한다.
 
 영문 소문자 변환, 특수문자 정제, 공백 기반 토큰화, 불용어 제거를 계획한다. 실제 적용한 문자 범위, 불용어 목록 및 동의어 처리 기준과 선정 근거는 구현 후 기록한다.
 
@@ -45,7 +54,7 @@ $$\operatorname{cosine}(q,d)=\frac{q\cdot d}{\lVert q\rVert_2\lVert d\rVert_2}$$
 구현 예정인 CLI의 사용 형식이다.
 
 ```bash
-python main.py --query "space exploration" --topk 5
+python main.py --query "battery life" --topk 5
 ```
 
 아래는 출력 형식을 설명하기 위한 자리표시자다. 구현 후 실제 실행 결과로 교체한다.
