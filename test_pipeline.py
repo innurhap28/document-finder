@@ -5,6 +5,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 
 from preprocessing import preprocess
+from search import DocumentSearch
 from tfidf import fit_tfidf, transform_tfidf
 
 
@@ -68,3 +69,36 @@ class TfidfTests(unittest.TestCase):
     def test_mismatched_idf(self):
         with self.assertRaises(ValueError):
             transform_tfidf([["cat"]], {"cat": 0, "dog": 1}, np.ones(1))
+
+
+class SearchTests(unittest.TestCase):
+    def test_top_five_scores_and_original_snippets(self):
+        documents = {
+            "f": "dog", "e": "cat dog dog", "d": "cat dog",
+            "c": "cat cat dog", "b": "CAT!" + " " * 150, "a": "cat",
+        }
+        results = DocumentSearch(documents).search("The CAT, unknown!")
+        # 고양이와 개를 나타내는 단어의 문서 빈도는 각각 5와 4다.
+        cat, dog = 1 + np.log(7 / 6), 1 + np.log(7 / 5)
+        expected = [1, 1, 2 * cat / np.hypot(2 * cat, dog),
+                    cat / np.hypot(cat, dog), cat / np.hypot(cat, 2 * dog)]
+        np.testing.assert_allclose([score for score, _, _ in results], expected)
+        self.assertEqual(
+            [(key, snippet) for _, key, snippet in results],
+            [(key, documents[key][:120]) for key in "abcde"],
+        )
+
+    def test_orthogonal_and_zero_vectors(self):
+        index = DocumentSearch({"b": "dog", "a": "", "c": "cat"})
+        self.assertEqual(index.search("cat"), [
+            (1.0, "c", "cat"), (0.0, "a", ""), (0.0, "b", "dog"),
+        ])
+        for query in ("", "the and", "unknown"):
+            with self.subTest(query=query):
+                self.assertEqual(index.search(query), [
+                    (0.0, "a", ""), (0.0, "b", "dog"), (0.0, "c", "cat"),
+                ])
+
+    def test_empty_vocabulary(self):
+        with self.assertRaises(ValueError):
+            DocumentSearch({"a": "the"})
