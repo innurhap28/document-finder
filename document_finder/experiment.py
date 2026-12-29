@@ -10,8 +10,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, confusion_matrix, f1_score
 from sklearn.model_selection import train_test_split
 
-from preprocessing import load_documents, preprocess
-from tfidf import fit_tfidf, transform_tfidf
+from .preprocessing import load_documents, preprocess
+from .tfidf import fit_tfidf, transform_tfidf
 
 
 class ClassificationResult(NamedTuple):

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from zipfile import ZipFile
 
-from preprocessing import preprocess
+from .preprocessing import preprocess
 
 _ARCHIVE = Path("data/raw/uci.zip")
 _SHA256 = "afc26626d710899948693e1a61405dce197f57ffa719fa1130d346b4cc095343"

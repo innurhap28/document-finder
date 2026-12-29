@@ -14,6 +14,8 @@
 - Matplotlib
 - 의존성 명세 파일 `requirements.txt`
 
+검색 CLI는 `main.py`, 전처리·검색·분류 코드는 `document_finder/`, 테스트는 `tests/`에 있다. 아래 명령은 저장소 루트에서 실행한다. 의존성 설치 후 `python -m unittest`로 테스트할 수 있다.
+
 ### 데이터 및 전처리
 
 미션에서 허용한 영어 리뷰를 사용한다. 출처는 Kotzias, D. (2015), [Sentiment Labelled Sentences](https://doi.org/10.24432/C57604), UCI Machine Learning Repository, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)이다. 본문의 리뷰 발췌 및 실험은 해당 데이터의 Amazon 휴대전화 리뷰를 선별·가공한 것이다.
@@ -22,7 +24,7 @@
 python -m pip install -r requirements.txt
 mkdir -p data/raw
 curl -fL 'https://archive.ics.uci.edu/static/public/331/sentiment+labelled+sentences.zip' -o data/raw/uci.zip
-python prepare_data.py
+python -m document_finder.prepare_data
 ```
 
 원본 ZIP의 SHA-256을 확인한 뒤 영문과 일부 문장부호 및 공백으로 된 문장을 선별했다. 건강 관련 표현과 부적절하거나 모호한 표현이 있는 6개 행을 추가로 제외했다. 식별 가능한 이름, 연락처, 건강정보가 없는지 검토하고 전처리 후 빈 문서와 중복을 뺀 첫 500건(긍정 261, 부정 239)을 사용한다. 원본 행 번호를 문서 ID로 유지한다. 생성 파일은 `data/processed/reviews.csv`이며 원본과 함께 Git에서 제외한다.
@@ -72,7 +74,7 @@ python main.py --query "battery life" --topk 5
 다음 명령으로 검증 로그와 혼동 행렬을 다시 생성하고 분류 지표와 오분류 ID를 확인한다.
 
 ```bash
-python experiment.py
+python -m document_finder.experiment
 ```
 
 ## 2. 검증 및 실험 결과

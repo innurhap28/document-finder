@@ -2,8 +2,8 @@
 
 import numpy as np
 
-from preprocessing import preprocess
-from tfidf import fit_tfidf, transform_tfidf
+from .preprocessing import preprocess
+from .tfidf import fit_tfidf, transform_tfidf
 
 
 class DocumentSearch:
