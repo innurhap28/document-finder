@@ -1,11 +1,13 @@
 """직접 구현한 TF-IDF와 Scikit-learn 참조 결과의 비교 및 문서 분류 평가."""
 
+from pathlib import Path
 from typing import NamedTuple, TextIO
 
 import numpy as np
+from matplotlib.figure import Figure
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, confusion_matrix, f1_score
 from sklearn.model_selection import train_test_split
 
 from tfidf import fit_tfidf, transform_tfidf
@@ -82,3 +84,11 @@ def evaluate_classifier(
         f1_score(actual, predicted, average="macro"),
         confusion_matrix(actual, predicted, labels=classes),
     )
+
+
+def save_confusion_matrix(result: ClassificationResult, path: str | Path) -> None:
+    """평가에 사용한 범주 순서로 행은 정답, 열은 예측인 PNG를 저장한다."""
+    figure = Figure(layout="constrained")
+    display = ConfusionMatrixDisplay(result.confusion, display_labels=result.classes)
+    display.plot(ax=figure.subplots(), cmap="Blues", values_format="d", colorbar=False)
+    figure.savefig(path, format="png")

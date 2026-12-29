@@ -1,11 +1,15 @@
 import unittest
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
+from matplotlib.figure import Figure
+from matplotlib.image import imread
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from experiment import evaluate_classifier, validate_tfidf
+from experiment import evaluate_classifier, save_confusion_matrix, validate_tfidf
 from preprocessing import preprocess
 from search import DocumentSearch
 from tfidf import fit_tfidf, transform_tfidf
@@ -163,6 +167,21 @@ class ClassificationTests(unittest.TestCase):
         np.testing.assert_array_equal(result.confusion, [[3, 0], [1, 0]])
         self.assertEqual(result.accuracy, 0.75)
         self.assertAlmostEqual(result.macro_f1, 3 / 7)
+
+    def test_confusion_matrix_png(self):
+        result = evaluate_classifier([["news"]] * 20, ["b"] * 5 + ["a"] * 15)
+        with TemporaryDirectory() as directory, patch("experiment.Figure") as create:
+            figure = create.return_value = Figure()
+            path = Path(directory) / "confusion_matrix.png"
+            save_confusion_matrix(result, path)
+            self.assertGreater(imread(path).size, 0)
+
+        axes = figure.axes[0]
+        np.testing.assert_array_equal(axes.images[0].get_array(), [[3, 0], [1, 0]])
+        for ticks in (axes.get_xticklabels(), axes.get_yticklabels()):
+            self.assertEqual([tick.get_text() for tick in ticks], ["a", "b"])
+        self.assertEqual(axes.get_xlabel(), "Predicted label")
+        self.assertEqual(axes.get_ylabel(), "True label")
 
     def test_invalid_labels_and_infeasible_splits(self):
         for labels in ([], ["a"] * 10, ["a"] * 9 + ["b"], ["a", "b"] * 2,
