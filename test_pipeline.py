@@ -1,9 +1,11 @@
 import unittest
+from io import StringIO
+from unittest.mock import patch
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-
+from experiment import validate_tfidf
 from preprocessing import preprocess
 from search import DocumentSearch
 from tfidf import fit_tfidf, transform_tfidf
@@ -69,6 +71,38 @@ class TfidfTests(unittest.TestCase):
     def test_mismatched_idf(self):
         with self.assertRaises(ValueError):
             transform_tfidf([["cat"]], {"cat": 0, "dog": 1}, np.ones(1))
+
+
+class ValidationTests(unittest.TestCase):
+    def test_log_with_repetitions_single_letters_and_empty_row(self):
+        log = StringIO()
+        self.assertTrue(validate_tfidf([["z", "z", "cat"], [], ["cat"]], log))
+        for field in ("smooth_idf=True", "sublinear_tf=False", "norm='l2'",
+                      "use_idf=True", "binary=False", "shape=(3, 2)",
+                      "max_error=", "mean_error=", "PASS"):
+            self.assertIn(field, log.getvalue())
+
+    def test_error_limit_and_nonfinite_values(self):
+        for error, passed in ((1e-6, True), (1.001e-6, False),
+                              (np.nan, False), (np.inf, False)):
+            matrix = np.array([[1.0], [error]])
+            log = StringIO()
+            with self.subTest(error=error), patch(
+                "experiment.fit_tfidf", return_value=({"cat": 0}, np.ones(1), matrix)
+            ):
+                self.assertEqual(validate_tfidf([["cat"], []], log), passed)
+                self.assertEqual(log.getvalue().splitlines()[-1], "PASS" if passed else "FAIL")
+
+    def test_rejects_shape_and_column_mismatches_before_comparison(self):
+        for vocabulary, matrix in (({"cat": 0, "dog": 1}, np.ones((1, 2))),
+                                   ({"dog": 0, "cat": 1}, np.eye(2))):
+            log = StringIO()
+            with self.subTest(vocabulary=vocabulary), patch(
+                "experiment.fit_tfidf", return_value=(vocabulary, np.ones(2), matrix)
+            ):
+                self.assertFalse(validate_tfidf([["cat"], ["dog"]], log))
+                self.assertIn("FAIL", log.getvalue())
+                self.assertNotIn("max_error", log.getvalue())
 
 
 class SearchTests(unittest.TestCase):
