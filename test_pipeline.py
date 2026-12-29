@@ -10,9 +10,33 @@ from matplotlib.image import imread
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from experiment import evaluate_classifier, save_confusion_matrix, validate_tfidf
+from main import main
 from preprocessing import load_documents, preprocess
 from search import DocumentSearch
 from tfidf import fit_tfidf, transform_tfidf
+
+
+class SearchCliTests(unittest.TestCase):
+    def test_ranked_output(self):
+        documents = {str(i): "Game" for i in range(5)}
+        documents["5"] = "Battery life!"
+        with patch("main.load_documents", return_value=(documents, [])), \
+                patch("sys.argv", ["main.py", "--query", "BATTERY life", "--topk", "2"]), \
+                patch("sys.stdout", new_callable=StringIO) as output:
+            main()
+        self.assertEqual(output.getvalue().splitlines(), [
+            "1.000000\t5\tBattery life!", "0.000000\t0\tGame",
+        ])
+
+    def test_invalid_arguments_and_missing_csv(self):
+        for args in ([], ["--query", "game", "--topk", "0"],
+                     ["--query", "game", "--topk", "6"], ["--query", "game"]):
+            with self.subTest(args=args), patch("sys.argv", ["main.py", *args]), \
+                    patch("main.load_documents", side_effect=FileNotFoundError) as load, \
+                    patch("sys.stderr", StringIO()), self.assertRaises(SystemExit) as error:
+                main()
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(load.call_count, int(len(args) == 2))
 
 
 class DocumentLoadTests(unittest.TestCase):
