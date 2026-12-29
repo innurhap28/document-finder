@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from experiment import validate_tfidf
+from experiment import evaluate_classifier, validate_tfidf
 from preprocessing import preprocess
 from search import DocumentSearch
 from tfidf import fit_tfidf, transform_tfidf
@@ -136,3 +136,38 @@ class SearchTests(unittest.TestCase):
     def test_empty_vocabulary(self):
         with self.assertRaises(ValueError):
             DocumentSearch({"a": "the"})
+
+
+class ClassificationTests(unittest.TestCase):
+    def test_reproducible_split_and_training_only_vocabulary(self):
+        labels = ["sport", "tech"] * 250
+        documents = [[label, str(i)] for i, label in enumerate(labels)]
+        with patch("experiment.fit_tfidf", wraps=fit_tfidf) as fit:
+            result = evaluate_classifier(documents, labels)
+        fit.assert_called_once()
+        training = fit.call_args.args[0]
+        self.assertEqual(len(training), 400)
+        self.assertEqual(len(set(result.test_indices)), 100)
+        self.assertTrue(set(row[1] for row in training).isdisjoint(
+            map(str, result.test_indices)
+        ))
+        repeat = evaluate_classifier(documents, labels)
+        np.testing.assert_array_equal(result.test_indices, repeat.test_indices)
+        np.testing.assert_array_equal(result.predictions, np.array(labels)[result.test_indices])
+        np.testing.assert_array_equal(result.confusion, [[50, 0], [0, 50]])
+        self.assertEqual((result.accuracy, result.macro_f1), (1, 1))
+
+    def test_indistinguishable_documents(self):
+        result = evaluate_classifier([["news"]] * 20, ["b"] * 5 + ["a"] * 15)
+        np.testing.assert_array_equal(result.classes, ["a", "b"])
+        np.testing.assert_array_equal(result.confusion, [[3, 0], [1, 0]])
+        self.assertEqual(result.accuracy, 0.75)
+        self.assertAlmostEqual(result.macro_f1, 3 / 7)
+
+    def test_invalid_labels_and_infeasible_splits(self):
+        for labels in ([], ["a"] * 10, ["a"] * 9 + ["b"], ["a", "b"] * 2,
+                       ["a"] * 98 + ["b"] * 2, ["a", " "] * 5, ["a", None] * 5):
+            with self.subTest(labels=labels), self.assertRaises(ValueError):
+                evaluate_classifier([["news"]] * len(labels), labels)
+        with self.assertRaises(ValueError):
+            evaluate_classifier([["news"]], ["a", "b"] * 5)

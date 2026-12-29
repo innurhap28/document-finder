@@ -1,11 +1,25 @@
-"""직접 구현한 TF-IDF와 Scikit-learn 참조 결과의 비교."""
+"""직접 구현한 TF-IDF와 Scikit-learn 참조 결과의 비교 및 문서 분류 평가."""
 
-from typing import TextIO
+from typing import NamedTuple, TextIO
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
+from sklearn.model_selection import train_test_split
 
-from tfidf import fit_tfidf
+from tfidf import fit_tfidf, transform_tfidf
+
+
+class ClassificationResult(NamedTuple):
+    test_indices: np.ndarray
+    predictions: np.ndarray
+    classes: np.ndarray
+    accuracy: float
+    macro_f1: float
+    confusion: np.ndarray
+
+
 
 _SETTINGS = {
     "smooth_idf": True, "sublinear_tf": False, "norm": "l2",
@@ -35,3 +49,36 @@ def validate_tfidf(documents: list[list[str]], log: TextIO) -> bool:
     passed = bool(np.isfinite(errors).all() and maximum <= _TOLERANCE)
     print("PASS" if passed else "FAIL", file=log)
     return passed
+
+
+def evaluate_classifier(
+    documents: list[list[str]], labels: list[str]
+) -> ClassificationResult:
+    """토큰 문서를 8:2로 분할해 평가한다. 혼동 행렬의 행은 정답, 열은 예측이다."""
+    if len(documents) != len(labels) or any(
+        not isinstance(label, str) or not label.strip() for label in labels
+    ):
+        raise ValueError("문서마다 유효한 분류 레이블이 필요합니다.")
+    targets = np.asarray(labels)
+    classes, counts = np.unique(targets, return_counts=True)
+    if len(classes) < 2 or counts.min() < 2:
+        raise ValueError("두 개 이상의 범주에 각각 두 문서 이상이 필요합니다.")
+
+    train, test = train_test_split(
+        np.arange(len(documents)), test_size=0.2, random_state=42, stratify=targets
+    )
+    if len(np.unique(targets[test])) != len(classes):
+        raise ValueError("평가 자료에 모든 범주가 포함되어야 합니다.")
+
+    vocabulary, idf, features = fit_tfidf([documents[i] for i in train])
+    model = LogisticRegression(random_state=42).fit(features, targets[train])
+    predicted = model.predict(
+        transform_tfidf([documents[i] for i in test], vocabulary, idf)
+    )
+    actual = targets[test]
+    return ClassificationResult(
+        test, predicted, classes,
+        accuracy_score(actual, predicted),
+        f1_score(actual, predicted, average="macro"),
+        confusion_matrix(actual, predicted, labels=classes),
+    )
