@@ -3,8 +3,8 @@
 import argparse
 import csv
 
-from document_finder.preprocessing import load_documents
-from document_finder.search import DocumentSearch
+from document_searcher.preprocessing import load_documents
+from document_searcher.search import DocumentSearch
 
 
 def main() -> None:

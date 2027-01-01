@@ -9,15 +9,15 @@ from matplotlib.figure import Figure
 from matplotlib.image import imread
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from document_finder.experiment import (
+from document_searcher.experiment import (
     evaluate_classifier,
     run_experiment,
     save_confusion_matrix,
     validate_tfidf,
 )
-from document_finder.preprocessing import load_documents, preprocess
-from document_finder.search import DocumentSearch
-from document_finder.tfidf import fit_tfidf, transform_tfidf
+from document_searcher.preprocessing import load_documents, preprocess
+from document_searcher.search import DocumentSearch
+from document_searcher.tfidf import fit_tfidf, transform_tfidf
 from main import main
 
 
@@ -156,7 +156,7 @@ class ValidationTests(unittest.TestCase):
             matrix = np.array([[1.0], [error]])
             log = StringIO()
             with self.subTest(error=error), patch(
-                "document_finder.experiment.fit_tfidf", return_value=({"cat": 0}, np.ones(1), matrix)
+                "document_searcher.experiment.fit_tfidf", return_value=({"cat": 0}, np.ones(1), matrix)
             ):
                 self.assertEqual(validate_tfidf([["cat"], []], log), passed)
                 self.assertEqual(log.getvalue().splitlines()[-1], "PASS" if passed else "FAIL")
@@ -166,7 +166,7 @@ class ValidationTests(unittest.TestCase):
                                    ({"dog": 0, "cat": 1}, np.eye(2))):
             log = StringIO()
             with self.subTest(vocabulary=vocabulary), patch(
-                "document_finder.experiment.fit_tfidf", return_value=(vocabulary, np.ones(2), matrix)
+                "document_searcher.experiment.fit_tfidf", return_value=(vocabulary, np.ones(2), matrix)
             ):
                 self.assertFalse(validate_tfidf([["cat"], ["dog"]], log))
                 self.assertIn("FAIL", log.getvalue())
@@ -210,7 +210,7 @@ class ClassificationTests(unittest.TestCase):
     def test_reproducible_split_and_training_only_vocabulary(self):
         labels = ["sport", "tech"] * 250
         documents = [[label, str(i)] for i, label in enumerate(labels)]
-        with patch("document_finder.experiment.fit_tfidf", wraps=fit_tfidf) as fit:
+        with patch("document_searcher.experiment.fit_tfidf", wraps=fit_tfidf) as fit:
             result = evaluate_classifier(documents, labels)
         fit.assert_called_once()
         training = fit.call_args.args[0]
@@ -234,7 +234,7 @@ class ClassificationTests(unittest.TestCase):
 
     def test_confusion_matrix_png(self):
         result = evaluate_classifier([["news"]] * 20, ["b"] * 5 + ["a"] * 15)
-        with TemporaryDirectory() as directory, patch("document_finder.experiment.Figure") as create:
+        with TemporaryDirectory() as directory, patch("document_searcher.experiment.Figure") as create:
             figure = create.return_value = Figure()
             path = Path(directory) / "confusion_matrix.png"
             save_confusion_matrix(result, path)
@@ -260,8 +260,8 @@ class ExperimentTests(unittest.TestCase):
     def test_outputs_and_misclassified_ids(self):
         documents = {f"id{i}": "News!" for i in range(20)}
         labels = ["b"] * 5 + ["a"] * 15
-        with TemporaryDirectory() as directory, patch("document_finder.experiment._RESULTS", Path(directory)), \
-                patch("document_finder.experiment.load_documents", return_value=(documents, labels)), \
+        with TemporaryDirectory() as directory, patch("document_searcher.experiment._RESULTS", Path(directory)), \
+                patch("document_searcher.experiment.load_documents", return_value=(documents, labels)), \
                 patch("sys.stdout", new_callable=StringIO) as output:
             run_experiment()
             self.assertIn("PASS", (Path(directory) / "tfidf_validation.txt").read_text())
@@ -271,10 +271,10 @@ class ExperimentTests(unittest.TestCase):
         self.assertRegex(error, r"^id[0-4]\tb\ta$")
 
     def test_failed_validation_stops_classification(self):
-        with TemporaryDirectory() as directory, patch("document_finder.experiment._RESULTS", Path(directory)), \
-                patch("document_finder.experiment.load_documents", return_value=({"1": "News"}, ["a"])), \
-                patch("document_finder.experiment.validate_tfidf", return_value=False), \
-                patch("document_finder.experiment.evaluate_classifier") as evaluate:
+        with TemporaryDirectory() as directory, patch("document_searcher.experiment._RESULTS", Path(directory)), \
+                patch("document_searcher.experiment.load_documents", return_value=({"1": "News"}, ["a"])), \
+                patch("document_searcher.experiment.validate_tfidf", return_value=False), \
+                patch("document_searcher.experiment.evaluate_classifier") as evaluate:
             with self.assertRaisesRegex(ValueError, "TF-IDF"):
                 run_experiment()
             evaluate.assert_not_called()
